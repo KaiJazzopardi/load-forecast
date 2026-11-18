@@ -1,0 +1,15 @@
+.git
+.venv
+.env
+.env.*
+**/__pycache__
+**/*.egg-info
+.pytest_cache
+.ipynb_checkpoints
+build
+dist
+models
+data/processed
+data/raw/panama_load/*.xlsx
+*.ipynb
+*.pdf
