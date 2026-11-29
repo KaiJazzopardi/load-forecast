@@ -2,7 +2,6 @@
 
 from prometheus_client import Counter, Histogram
 
-
 PREDICTIONS = Counter("predictions", "Weekly forecasts served")
 LATENCY = Histogram("prediction_latency_seconds", "Forecast handler duration including database logging")
 INPUTS = Histogram(

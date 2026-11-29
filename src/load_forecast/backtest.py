@@ -9,8 +9,19 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
-
 logger = logging.getLogger(__name__)
+
+
+def fit_forecaster(df, features, columns, rows, model_params):
+    """Fit LightGBM to demand relative to the known seven-day load level."""
+    target = df.loc[rows, "nat_demand"] / features.loc[rows, "level_7d"]
+    return lgb.LGBMRegressor(**model_params).fit(features.loc[rows, columns], target)
+
+
+def predict_load(model, features, columns, rows):
+    """Convert the model's predicted ratio back to MW."""
+    return model.predict(features.loc[rows, columns]) * features.loc[rows, "level_7d"].values
+
 
 def backtest(
     df: pd.DataFrame, Xf: pd.DataFrame, cols, target_weeks, *,
@@ -25,11 +36,11 @@ def backtest(
     for i in range(0, len(tw), retrain_every_weeks):
         cut = tw[i] - pd.Timedelta(hours=gap_hours + 1)
         tr = (df.index >= train_start) & (df.index <= cut) & y.notna().values & ~df.anomaly.values
-        m = lgb.LGBMRegressor(**model_params).fit(Xf.loc[tr, cols], y[tr] / Xf.loc[tr, "level_7d"])   # target: load ÷ last week's level
+        m = fit_forecaster(df, Xf, cols, tr, model_params)
         if keep:
             models[tw[i]] = m
         sel = df.week.isin(tw[i:i + retrain_every_weeks]).values
-        pred[sel] = m.predict(Xf.loc[sel, cols]) * Xf.loc[sel, "level_7d"].values
+        pred[sel] = predict_load(m, Xf, cols, sel)
         if logger.isEnabledFor(logging.DEBUG):
             logger.debug(
                 "Cutoff %s: fitted on %d hourly rows and backtested %d target hours",

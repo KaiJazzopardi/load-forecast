@@ -16,12 +16,11 @@ from .logging_setup import setup_logging
 from .protocol import apply_protocol, split_weeks
 from .seed import set_seed
 
-
 logger = logging.getLogger(__name__)
 
 
-def run_training(config: dict) -> None:
-    """Run the baseline backtest and save its last fitted model."""
+def prepare_backtest(config: dict):
+    """Prepare the given model's inputs and chronological week splits."""
     data_dir = config["data_dir"]
     gap_hours = config["gap_hours"]
     frame = load_panama(data_dir / "raw" / "panama_load", data_dir / "processed", config["kaggle_handle"])
@@ -30,7 +29,6 @@ def run_training(config: dict) -> None:
     validation, test, stream = split_weeks(
         df, valid_start=config["valid_start"], test_start=config["test_start"], stream_start=config["stream_start"]
     )
-    target_weeks = validation + test + stream
     logger.info("Weeks: %d validation, %d test, %d stream", len(validation), len(test), len(stream))
 
     days = calendar_days(df)
@@ -45,6 +43,14 @@ def run_training(config: dict) -> None:
     logger.info("Calendar graph: %d triples (SHACL validated)", len(graph))
 
     features = build_features(df, gap_hours=gap_hours)
+    return df, features, validation, test, stream
+
+
+def run_training(config: dict) -> None:
+    """Run the baseline backtest and save its last fitted model."""
+    df, features, validation, test, stream = prepare_backtest(config)
+    gap_hours = config["gap_hours"]
+    target_weeks = validation + test + stream
     started = perf_counter()
     model_pred, models = backtest(
         df, features, MAIN, target_weeks,

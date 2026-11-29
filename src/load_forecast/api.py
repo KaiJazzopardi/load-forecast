@@ -15,7 +15,6 @@ from .forecast_store import forecast_path
 from .logging_setup import setup_logging
 from .metrics import INPUTS, LATENCY, PREDICTIONS
 
-
 logger = logging.getLogger(__name__)
 
 

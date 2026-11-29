@@ -10,7 +10,6 @@ import pandas as pd
 
 from .protocol import WEEK_HOURS
 
-
 logger = logging.getLogger(__name__)
 
 FILES = {"load": "continuous dataset.csv", "official": "weekly pre-dispatch forecast.csv", "test_frames": "test_dataframes.xlsx"}

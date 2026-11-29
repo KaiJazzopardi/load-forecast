@@ -53,7 +53,7 @@ def week_drivers(week, df, features, predictions, models, kb, days, *, gap_hours
              "weather proxy": WEATHER, "time of week": ["hour", "dow", "how", "horizon"]}
     drivers = {g: float((a["contrib"][cols] - b["contrib"][cols]).sum() * a["level"]) for g, cols in group.items()}
     drivers["level of the last 7 days"] = float((a["level"] - b["level"]) * b["ratio"])
-    kb_days = [f"{str(r[0])} {r[1]}" for r in kb.query(CQ["CQ1 · non-working days in the week of 2 Nov 2019"]
+    kb_days = [f"{r[0]!s} {r[1]}" for r in kb.query(CQ["CQ1 · non-working days in the week of 2 Nov 2019"]
                .replace("2019-11-02", f"{week:%Y-%m-%d}").replace("2019-11-08", f"{week + pd.Timedelta(days=6):%Y-%m-%d}"), initNs=NS)]
     return {"week_start": f"{week:%Y-%m-%d}", "cutoff": f"{week - pd.Timedelta(hours=gap_hours + 1):%Y-%m-%d %H:%M}",
             "forecast_mean_mw": round(a["mean_mw"]), "last_week_forecast_mean_mw": round(b["mean_mw"]),

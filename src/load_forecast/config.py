@@ -15,7 +15,7 @@ def load_config(path: Path | None = None) -> dict:
     with config_path.open(encoding="utf-8") as file:
         config = yaml.safe_load(file)
     if not isinstance(config, dict):
-        raise ValueError(f"Expected a YAML mapping in {config_path}")
+        raise TypeError(f"Expected a YAML mapping in {config_path}")
 
     config["data_dir"] = Path(overrides.get("DATASETS_TASKS_DATA") or config["data_dir"])
     config["model_path"] = Path(overrides.get("MODEL_PATH") or config["model_path"])

@@ -46,11 +46,14 @@ def save_forecasts(df, predictions, models, target_weeks, *, levels, gap_hours: 
             ],
         }
 
-    temporary = NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
-    temporary_path = Path(temporary.name)
+    temporary_path = None
     try:
-        with temporary:
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent, delete=False
+        ) as temporary:
+            temporary_path = Path(temporary.name)
             json.dump(weeks, temporary, allow_nan=False, separators=(",", ":"))
         temporary_path.replace(path)
     finally:
-        temporary_path.unlink(missing_ok=True)
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)

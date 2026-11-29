@@ -6,7 +6,6 @@ import pandas as pd
 from .data import WEATHER
 from .protocol import WEEK_HOURS
 
-
 TIME = ["hour", "dow", "how", "doy", "horizon"]
 RECENT = ["lag_week_avail", "lag_336", "lag_504", "lag_672", "level_7d", "level_28d", "trend", "prof_hod_7d"]
 FLAGS = ["holiday", "Holiday_ID", "school"]

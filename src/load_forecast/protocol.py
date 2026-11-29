@@ -2,7 +2,6 @@
 
 import pandas as pd
 
-
 WEEK_HOURS = 168
 
 

@@ -6,7 +6,6 @@ import os
 import psycopg
 from psycopg.types.json import Jsonb
 
-
 logger = logging.getLogger(__name__)
 
 INSERT_PREDICTION = """

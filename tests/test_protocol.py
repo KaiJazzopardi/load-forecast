@@ -2,7 +2,12 @@ import numpy as np
 import pandas as pd
 
 from load_forecast.data import WEATHER
-from load_forecast.features import FLAGS, KBCTX, attach_calendar_features, build_features
+from load_forecast.features import (
+    FLAGS,
+    KBCTX,
+    attach_calendar_features,
+    build_features,
+)
 from load_forecast.protocol import WEEK_HOURS, apply_protocol
 
 

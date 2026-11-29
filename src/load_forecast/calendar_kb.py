@@ -1,10 +1,11 @@
 """Build and query the Panama holiday and school calendar graph."""
 
+from itertools import pairwise
+
 import numpy as np
 import pandas as pd
 from pyshacl import validate as shacl_validate
 from rdflib import RDF, RDFS, XSD, Graph, Literal, Namespace
-
 
 CAL = Namespace("http://example.org/panama-calendar#")
 HOLIDAY_NAMES = {1: "New Year's Day", 2: "Martyrs' Day", 3: "Carnival Saturday", 4: "Carnival Sunday", 5: "Carnival Monday",
@@ -68,7 +69,7 @@ def derive_rules(d: pd.DataFrame):
     period_days = []
     for p, ids in PERIODS.items():
         hd = d.index[d.hid.isin(ids)]
-        for a, b in zip(hd[:-1], hd[1:]):
+        for a, b in pairwise(hd):
             if 1 < (b - a).days <= 6:                      # R2: working days between two holidays of one period
                 period_days += [(day, p) for day in pd.date_range(a + pd.Timedelta(days=1), b - pd.Timedelta(days=1))]
     return bridges, period_days

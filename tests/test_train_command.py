@@ -1,5 +1,5 @@
-import os
 import json
+import os
 import subprocess
 import sys
 
@@ -37,7 +37,7 @@ def test_training_command_publishes_forecasts_served_by_api(tmp_path, raw_data_d
     }
 
     result = subprocess.run(
-        [sys.executable, "-m", "load_forecast.train"], cwd=tmp_path,
+        [sys.executable, "-m", "load_forecast.train"], check=False, cwd=tmp_path,
         env=env, capture_output=True, text=True, timeout=30,
     )
 
