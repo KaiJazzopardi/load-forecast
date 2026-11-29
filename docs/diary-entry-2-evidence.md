@@ -24,3 +24,17 @@ Reproduce the scores and check the frozen start and fingerprint from the reposit
 ```
 
 Entry 1 baseline commit: `aa0e169`. The Entry 2 commit and MLflow run IDs will be recorded when the investigation is committed and logged.
+
+## Task 2 · Gate it on every push
+
+The root `Makefile` defines `ci` to run `lint`, `test`, `validate` and `gate` in that order. The GitHub Actions workflow at `.github/workflows/ci.yml` runs `make ci` on pushes and pull requests. The runner obtains the ignored datasets independently through KaggleHub; the failed-run logs show it downloading both CSV inputs before validation.
+
+The local pipeline completed successfully with Ruff linting, all 7 tests, data and split validation, and the weekly MAPE gate. The gate reported 4.2114% against the 4.6700% threshold. The GitHub evidence is:
+
+| Purpose | Commit | Result | Workflow run |
+| --- | --- | --- | --- |
+| Normal push to `main` | `e250c7826e2081fc464d9e144d599c38f4081305` | Passed | [Run 46250598746](https://github.com/KaiJazzopardi/load-forecast/actions/runs/46250598746) |
+| Deliberately incorrect holdout fingerprint on `ci/fail-holdout-validation` | `60467caa204324dc0a5c6991ab36c24a75d9f2d6` | Failed in `validate` as intended; lint and all 7 tests passed | [Run 46251523476](https://github.com/KaiJazzopardi/load-forecast/actions/runs/46251523476) |
+| Correct fingerprint restored on `ci/fail-holdout-validation` | `4516ff2630d209c6a4eda8e9c997114b837430e0` | Passed | [Run 46251987931](https://github.com/KaiJazzopardi/load-forecast/actions/runs/46251987931) |
+
+The failure was caused by temporarily replacing the configured SHA-256 with zeros. Validation recomputed the holdout fingerprint as `e18607b9121e09b3e64c2b93dcbdc5eb8ddd8fb1f491dd318e50afc1a277b7e7` and stopped the pipeline. The correct fingerprint was restored and pushed, after which CI passed again. These runs show both that each push is gated and that the data integrity check rejects a changed holdout.
