@@ -42,7 +42,13 @@ def _alias(config: dict, alias: str, version: str) -> None:
 
 def _show(config: dict) -> None:
     _, client = _client(config)
+    from mlflow.exceptions import MlflowException
+
     name = config["mlflow"]["model_name"]
+    try:
+        champion_version = client.get_model_version_by_alias(name, "champion").version
+    except MlflowException:
+        champion_version = None
     versions = sorted(client.search_model_versions(f"name='{name}'"), key=lambda item: int(item.version))
     if not versions:
         print(f"No registered versions for {name}")
@@ -51,7 +57,7 @@ def _show(config: dict) -> None:
         run = client.get_run(version.run_id)
         metric = run.data.metrics.get("holdout_mape", float("nan"))
         train_start = run.data.params.get("train_start", "unknown")
-        aliases = ", ".join(version.aliases) or "-"
+        aliases = "champion" if version.version == champion_version else ", ".join(version.aliases) or "-"
         print(f"version {version.version:>3} holdout_mape {metric:.4%} train_start {train_start:<10} {aliases}")
 
 
