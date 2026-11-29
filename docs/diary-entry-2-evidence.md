@@ -38,3 +38,21 @@ The local pipeline completed successfully with Ruff linting, all 7 tests, data a
 | Correct fingerprint restored on `ci/fail-holdout-validation` | `4516ff2630d209c6a4eda8e9c997114b837430e0` | Passed | [Run 46251987931](https://github.com/KaiJazzopardi/load-forecast/actions/runs/46251987931) |
 
 The failure was caused by temporarily replacing the configured SHA-256 with zeros. Validation recomputed the holdout fingerprint as `e18607b9121e09b3e64c2b93dcbdc5eb8ddd8fb1f491dd318e50afc1a277b7e7` and stopped the pipeline. The correct fingerprint was restored and pushed, after which CI passed again. These runs show both that each push is gated and that the data integrity check rejects a changed holdout.
+
+## Task 4 · Track and register it
+
+Added MLflow 3.17.2 as a Compose service, using the existing Postgres service for tracking records and a persistent Docker volume for model artifacts. The UI is available locally at `http://localhost:5000`. The Python client and skops model serializer are installed through the `mlops` extra. Each tracked training run records its parameters, holdout metrics, Git commit, raw input CSV fingerprints, processed-frame fingerprint, frozen holdout fingerprint, gate result and logged model. The training code commit recorded by the completed runs is `bc017c3`.
+
+Three successful runs used the same seed, LightGBM settings, refit schedule and frozen holdout; only the training window start changed. All three passed the preselected 4.67% weekly MAPE gate:
+
+| MLflow run | Training start | Holdout weekly MAPE | Daily peak MAPE | Registry version |
+| --- | --- | ---: | ---: | ---: |
+| `6e1f6967bfb74e9889af2491b5ada95f` | 2015-02-07 | 4.2114% | 4.07% | 1 |
+| `0bd2fa18d3274760b82dba6f9db517cc` | 2016-02-07 | 4.2513% | 4.14% | 2 |
+| `12da9b340d0c45e4b9d4d6095e6ccd6d` | 2016-01-01 | 4.2019% | 4.05% | 3 |
+
+The configured holdout fingerprint is `e18607b9121e09b3e64c2b93dcbdc5eb8ddd8fb1f491dd318e50afc1a277b7e7`; each run also records it as the `holdout_sha256` tag, alongside `data_sha256`, raw CSV SHA-256 tags and `git_commit`.
+
+All three passing runs were registered under `load_forecast`. The `champion` alias was first pointed to version 3, confirmed in the registry listing, then rolled back to version 1. The final registry listing shows version 1 as `champion`. The alias exercise does not mean the API is serving from MLflow; serving the alias is the later Session 6 Stage 15 task.
+
+Two unsuccessful attempts remain visible in MLflow as diagnostic runs and were not registered: run `b4a3aac6aba04cddaf99face2d8b5588` reached model logging but skops required explicit trust for LightGBM's model classes; after adding those exact trusted types, run `6e1f6967bfb74e9889af2491b5ada95f` completed. Run `f1667922b3a348f1abbaed87d5181e9b` used a training start later than the first validation cutoff and had no eligible rows for its first fit; the valid third window was set to 2016-01-01 before that run was scored.
