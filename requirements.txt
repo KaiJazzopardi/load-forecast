@@ -86,3 +86,23 @@ tzdata==2026.6
 urllib3==2.8.0
 uvicorn==0.54.0
 wcwidth==0.9.4
+# MLflow tracking client and its additional dependencies (Session 6).
+cachetools==7.3.4
+cffi==2.1.1
+cryptography==50.0.2
+databricks-sdk==0.171.0
+gitdb==4.0.12
+gitpython==3.2.1
+google-auth==2.63.1
+importlib_metadata==9.1.0
+mlflow-skinny==3.17.2
+opentelemetry-proto==1.45.2
+opentelemetry-sdk==1.45.2
+opentelemetry-semantic-conventions==0.66b2
+pyasn1==0.6.5
+pyasn1-modules==0.4.2
+pycparser==3.12
+skops==0.16.0
+smmap==5.0.3
+sqlparse==0.6.1
+zipp==4.1.2
