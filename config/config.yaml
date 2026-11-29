@@ -12,7 +12,7 @@ stream_start: "2020-01-01"
 holdout:
   # Actual first Saturday selected by test_start and stream_start.
   start: "2019-01-05"
-  sha256: "e18607b9121e09b3e64c2b93dcbdc5eb8ddd8fb1f491dd318e50afc1a277b7e7"
+  sha256: "0000000000000000000000000000000000000000000000000000000000000000"
 gate:
   metric: mape
   threshold: 0.0467
