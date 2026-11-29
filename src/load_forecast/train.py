@@ -156,7 +156,17 @@ def _log_run(mlflow, config: dict, run, df, features, test_weeks, predictions, m
         & df.nat_demand.notna().values & ~df.anomaly.values
     )
     input_example = features.loc[train_rows, MAIN].head(3)
-    logged = mlflow.sklearn.log_model(models[latest_week], name="model", input_example=input_example)
+    logged = mlflow.sklearn.log_model(
+        models[latest_week],
+        name="model",
+        input_example=input_example,
+        serialization_format="skops",
+        skops_trusted_types=[
+            "collections.OrderedDict",
+            "lightgbm.basic.Booster",
+            "lightgbm.sklearn.LGBMRegressor",
+        ],
+    )
     mlflow.set_tag("model_uri", logged.model_uri)
     last_run = Path("models/last_run_id")
     last_run.parent.mkdir(parents=True, exist_ok=True)
