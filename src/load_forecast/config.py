@@ -20,6 +20,11 @@ def load_config(path: Path | None = None) -> dict:
     config["data_dir"] = Path(overrides.get("DATASETS_TASKS_DATA") or config["data_dir"])
     config["model_path"] = Path(overrides.get("MODEL_PATH") or config["model_path"])
     config["log_level"] = overrides.get("LOG_LEVEL") or config.get("log_level", "INFO")
+    config.setdefault("mlflow", {})
+    config["mlflow"]["tracking_uri"] = (
+        overrides.get("MLFLOW_TRACKING_URI")
+        or config["mlflow"].get("tracking_uri", "http://localhost:5000")
+    )
     for field in ("train_start", "valid_start", "test_start", "stream_start", "data_end"):
         config[field] = pd.Timestamp(config[field])
     config["lightgbm"]["random_state"] = config["seed"]

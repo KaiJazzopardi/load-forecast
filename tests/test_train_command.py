@@ -34,6 +34,7 @@ def test_training_command_publishes_forecasts_served_by_api(tmp_path, raw_data_d
         "DATASETS_TASKS_DATA": str(data_dir),
         "MODEL_PATH": "models/model.joblib",
         "LOG_LEVEL": "INFO",
+        "MLFLOW_TRACKING_URI": "none",
     }
 
     result = subprocess.run(

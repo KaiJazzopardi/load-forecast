@@ -91,6 +91,42 @@ print("All 168 hourly forecasts and metadata match the snapshot.")
 
 For a runtime override, add `-e LOG_LEVEL=WARNING` to the `docker run` command. To serve a snapshot generated on the host, run `load-forecast-train` on the Docker host and add `--mount "type=bind,source=$(pwd)/models,target=/app/models,readonly"` when creating the container. Restart the container to load a newly published snapshot.
 
+## Track and register training runs
+
+Install the optional MLflow client tools in the project environment:
+
+```sh
+python -m pip install -e '.[dev,mlops]'
+```
+
+The MLflow tracking server runs as a Compose service on port 5000. The first-time database initialization creates an `mlflow` database. If the existing Postgres volume was created before this service was added, create that database once before starting MLflow:
+
+```sh
+docker compose up -d db
+docker compose exec db createdb -U load_forecast mlflow
+docker compose up -d --build mlflow
+```
+
+Open `http://localhost:5000` to view the experiment. `MLFLOW_TRACKING_URI` can override the default `http://localhost:5000` in `config/config.yaml`.
+
+Each training command records its parameters, weekly holdout metrics, Git commit, source data SHA-256 fingerprints, frozen holdout fingerprint, and fitted model. It also saves the run ID in the ignored `models/last_run_id` file. For example, these three pre-holdout training windows create three separately tracked runs while keeping the seed and model settings fixed:
+
+```sh
+python -m load_forecast.train --train-start 2015-02-07
+python -m load_forecast.train --train-start 2016-02-07
+python -m load_forecast.train --train-start 2017-02-07
+```
+
+Register only a run that passed the frozen-holdout gate and came from committed tracked files. Copy its run ID from MLflow and run:
+
+```sh
+python -m load_forecast.registry register --run-id RUN_ID
+python -m load_forecast.registry show
+python -m load_forecast.registry alias champion VERSION
+```
+
+Move `champion` to an earlier passing version to demonstrate rollback, then inspect the registry again with `python -m load_forecast.registry show`. A Docker image build sets `MLFLOW_TRACKING_URI=none` for its build-time snapshot generation because no tracking server is available during the image build; normal training commands use MLflow by default.
+
 Use these commands to stop the service, check its exit code, and remove the stopped container.
 
 ```sh
