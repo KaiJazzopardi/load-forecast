@@ -37,6 +37,7 @@ monitoring:
   psi_alert_quantile: 0.95
   psi_alert_consecutive_weeks: 2
   metric_window_weeks: 13
+  source_model_run_id: "12da9b340d0c45e4b9d4d6095e6ccd6d"
 
 mlflow:
   tracking_uri: "http://localhost:5001"

@@ -2,6 +2,16 @@
 
 This project backtests a weekly LightGBM electricity-demand forecast against Panama's official pre-dispatch forecast. Each forecast covers 168 hours from Saturday 00:00 to Friday 23:00. The latest observations available to the model are from Tuesday at 23:00.
 
+## Reflective diary work
+
+Diary-specific files are grouped under [`entries/`](entries/):
+
+- [`entries/entry-01/`](entries/entry-01/) contains Entry 1's written deliverables, slides, video, audio, evidence and Grafana capture.
+- [`entries/entry-02/`](entries/entry-02/) contains Entry 2's written draft and exports, task evidence, gate ADR, monitoring results, model card and peer-review records.
+- Shared application code, configuration, tests and CI remain at the project root because both entries use the same project.
+
+The `deliverables/` subfolder inside each entry is local-only and excluded from Git. The evidence subfolder is tracked with the project.
+
 ## Set up the project
 
 The pinned environment was verified with Python 3.14.5 on Apple Silicon macOS. LightGBM also needs the OpenMP runtime. On macOS with Homebrew, install `libomp` using `brew install libomp`.

@@ -102,7 +102,7 @@ def main(argv=None) -> int:
     attach.add_argument(
         "--path",
         type=Path,
-        default=Path("docs/model-card-load-forecast-v1.md"),
+        default=Path("entries/entry-02/evidence/model-card-load-forecast-v1.md"),
         help="Markdown model-card path",
     )
     commands.add_parser("show", help="list registered versions and their aliases")

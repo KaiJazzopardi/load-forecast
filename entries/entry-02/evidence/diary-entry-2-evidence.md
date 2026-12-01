@@ -54,7 +54,7 @@ The 4.67% threshold is the official weekly MAPE plus the interval's upper endpoi
 
 ## Task 4 · Track and register it
 
-Added MLflow 3.17.2 as a Compose service, using the existing Postgres service for tracking records and a persistent Docker volume for model artifacts. The UI is available locally at `http://localhost:5001` (container port 5000; host port 5000 is used by macOS Control Center on this machine). The Python client and skops model serializer are installed through the `mlops` extra. Each tracked training run records its parameters, holdout metrics, Git commit, raw input CSV fingerprints, processed-frame fingerprint, frozen holdout fingerprint, gate result and logged model. The training code commit recorded by the completed runs is `bc017c3`.
+Added MLflow 3.17.2 as a Compose service, using the existing Postgres service for tracking records and a persistent Docker volume for model artifacts. The UI is available locally at `http://localhost:5001` (container port 5000; host port 5000 is used by macOS Control Center on this machine). Since that address is not public, [`mlflow-run-records.md`](mlflow-run-records.md) snapshots the key parameters, metrics, commits and fingerprints for readers. The Python client and skops model serializer are installed through the `mlops` extra. Each tracked training run records its parameters, holdout metrics, Git commit, raw input CSV fingerprints, processed-frame fingerprint, frozen holdout fingerprint, gate result and logged model. The training code commit recorded by the completed runs is `bc017c3`.
 
 Three successful runs used the same seed, LightGBM settings, refit schedule and frozen holdout; only the training window start changed. All three passed the preselected 4.67% weekly MAPE gate:
 
@@ -82,7 +82,7 @@ See the [monitoring policy](monitoring-plan.md), [same-axis figure](figures/task
 
 ## Task 6 · Write and review the model card
 
-The model card for `load_forecast` version 1 is [`docs/model-card-load-forecast-v1.md`](model-card-load-forecast-v1.md). It documents intended use, source data and scoring exclusions, evaluation and uncertainty, the retrospective monitoring plan, registry versions, and the difference between moving the MLflow alias and changing the API's saved snapshot.
+The model card for `load_forecast` version 1 is [`model-card-load-forecast-v1.md`](model-card-load-forecast-v1.md). It documents intended use, source data and scoring exclusions, evaluation and uncertainty, the retrospective monitoring plan, registry versions, and the difference between moving the MLflow alias and changing the API's saved snapshot.
 
 A classmate reviewed the card against the manager, regulator and engineer-on-call perspectives. Their highest-priority feedback was that the alert response and rollback instructions did not work for the snapshot-serving API. The revision identifies the project maintainer as owner, explains the current snapshot path and fingerprint returned by `/forecast`, and adds steps to regenerate the version 1 rolling snapshot, restart the API, and verify the serving model fingerprint. It also distinguishes manual retrospective review from live alerting, clarifies the weekly and daily-peak metrics and what passing the 4.67% gate means, describes the anomaly rule and holdout exclusions, lists all three registered candidates, and corrects the daily-peak difference to 0.4199 percentage points.
 
