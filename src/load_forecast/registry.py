@@ -1,6 +1,7 @@
 """Register passing MLflow runs and move model aliases."""
 
 import argparse
+import hashlib
 from pathlib import Path
 
 from .config import load_config
@@ -61,6 +62,33 @@ def _show(config: dict) -> None:
         print(f"version {version.version:>3} holdout_mape {metric:.4%} train_start {train_start:<10} {aliases}")
 
 
+def _attach_card(config: dict, version: str, card_path: Path) -> None:
+    """Log a model card to the version's source run and link it from that version."""
+    _mlflow, client = _client(config)
+    if not card_path.is_file():
+        raise FileNotFoundError(f"Model card not found: {card_path}")
+
+    name = config["mlflow"]["model_name"]
+    model_version = client.get_model_version(name, version)
+    if not model_version.run_id:
+        raise ValueError(f"Registered version {version} has no source run ID")
+
+    artifact_path = "model-card"
+    client.log_artifact(model_version.run_id, str(card_path), artifact_path=artifact_path)
+    artifact_uri = f"runs:/{model_version.run_id}/{artifact_path}/{card_path.name}"
+    digest = hashlib.sha256(card_path.read_bytes()).hexdigest()
+    client.set_model_version_tag(name, version, "model_card_uri", artifact_uri)
+    client.set_model_version_tag(name, version, "model_card_sha256", digest)
+    client.update_model_version(
+        name,
+        version,
+        description=f"Model card artifact: {artifact_uri}",
+    )
+    print(f"Attached {card_path} to {name} version {version}")
+    print(f"Model card artifact: {artifact_uri}")
+    print(f"SHA-256: {digest}")
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -69,6 +97,14 @@ def main(argv=None) -> int:
     alias = commands.add_parser("alias", help="point a model alias at a registered version")
     alias.add_argument("name", help="alias name, such as champion")
     alias.add_argument("version", help="registered model version")
+    attach = commands.add_parser("attach-card", help="attach a Markdown card to a registered version")
+    attach.add_argument("version", help="registered model version")
+    attach.add_argument(
+        "--path",
+        type=Path,
+        default=Path("docs/model-card-load-forecast-v1.md"),
+        help="Markdown model-card path",
+    )
     commands.add_parser("show", help="list registered versions and their aliases")
     args = parser.parse_args(argv)
     config = load_config()
@@ -76,6 +112,8 @@ def main(argv=None) -> int:
         _register(config, args.run_id)
     elif args.command == "alias":
         _alias(config, args.name, args.version)
+    elif args.command == "attach-card":
+        _attach_card(config, args.version, args.path)
     else:
         _show(config)
     return 0

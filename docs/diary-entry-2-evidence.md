@@ -41,7 +41,7 @@ The failure was caused by temporarily replacing the configured SHA-256 with zero
 
 ## Task 4 · Track and register it
 
-Added MLflow 3.17.2 as a Compose service, using the existing Postgres service for tracking records and a persistent Docker volume for model artifacts. The UI is available locally at `http://localhost:5000`. The Python client and skops model serializer are installed through the `mlops` extra. Each tracked training run records its parameters, holdout metrics, Git commit, raw input CSV fingerprints, processed-frame fingerprint, frozen holdout fingerprint, gate result and logged model. The training code commit recorded by the completed runs is `bc017c3`.
+Added MLflow 3.17.2 as a Compose service, using the existing Postgres service for tracking records and a persistent Docker volume for model artifacts. The UI is available locally at `http://localhost:5001` (container port 5000; host port 5000 is used by macOS Control Center on this machine). The Python client and skops model serializer are installed through the `mlops` extra. Each tracked training run records its parameters, holdout metrics, Git commit, raw input CSV fingerprints, processed-frame fingerprint, frozen holdout fingerprint, gate result and logged model. The training code commit recorded by the completed runs is `bc017c3`.
 
 Three successful runs used the same seed, LightGBM settings, refit schedule and frozen holdout; only the training window start changed. All three passed the preselected 4.67% weekly MAPE gate:
 
@@ -56,3 +56,21 @@ The configured holdout fingerprint is `e18607b9121e09b3e64c2b93dcbdc5eb8ddd8fb1f
 All three passing runs were registered under `load_forecast`. The `champion` alias was first pointed to version 3, confirmed in the registry listing, then rolled back to version 1. The final registry listing shows version 1 as `champion`. The alias exercise does not mean the API is serving from MLflow; serving the alias is the later Session 6 Stage 15 task.
 
 Two unsuccessful attempts remain visible in MLflow as diagnostic runs and were not registered: run `b4a3aac6aba04cddaf99face2d8b5588` reached model logging but skops required explicit trust for LightGBM's model classes; after adding those exact trusted types, run `6e1f6967bfb74e9889af2491b5ada95f` completed. Run `f1667922b3a348f1abbaed87d5181e9b` used a training start later than the first validation cutoff and had no eligible rows for its first fit; the valid third window was set to 2016-01-01 before that run was scored.
+
+## Task 5 · Plan the monitoring
+
+The retrospective monitoring window is the 25 forecast weeks from 4 January through 20 June 2020. The figure plots weekly MAPE and a four-feature composite PSI on the same week axis. The PSI reference uses training-period inputs from 2015–2016; 2017–2018 calibrates the drift warning limit. The frozen 2019 holdout is not used to set the PSI threshold.
+
+The 2017–2018 95th-percentile composite PSI is 3.9604. All 25 monitoring weeks exceeded it, so the two-week input-drift alert began on 11 January. Weekly MAPE averaged 6.25%, peaking at 19.55% for the week of 21 March. The correlation between weekly PSI and MAPE was −0.32. PSI is a useful input warning here, but it did not track forecast error closely enough to trigger retraining on its own.
+
+The first qualifying trailing 13-week MAPE window is labelled 28 March, at 6.84%, while the PSI alert persists. Since the full week’s actuals are needed to score it, that review could only happen after the week ended on 3 April (earliest review date: 4 April). The model block trained through 31 March was already fitted, so this retrospective trigger could not have caused that fit. A candidate retrain would be considered for a later block, validated chronologically, logged, and approved by a model owner before changing the champion alias.
+
+See the [monitoring policy](monitoring-plan.md), [same-axis figure](figures/task-5-drift-and-mape.png) and [weekly measurements](figures/task-5-monitoring.csv). Regenerate them with `MPLCONFIGDIR=/tmp/load-forecast-mpl MPLBACKEND=Agg .venv/bin/python -m load_forecast.monitoring` after installing the optional `monitoring` extra.
+
+## Task 6 · Write and review the model card
+
+The model card for `load_forecast` version 1 is [`docs/model-card-load-forecast-v1.md`](model-card-load-forecast-v1.md). It documents intended use, source data and scoring exclusions, evaluation and uncertainty, the retrospective monitoring plan, registry versions, and the difference between moving the MLflow alias and changing the API's saved snapshot.
+
+A classmate reviewed the card against the manager, regulator and engineer-on-call perspectives. Their highest-priority feedback was that the alert response and rollback instructions did not work for the snapshot-serving API. The revision identifies the project maintainer as owner, explains the current snapshot path and fingerprint returned by `/forecast`, and adds steps to regenerate the version 1 rolling snapshot, restart the API, and verify the serving model fingerprint. It also distinguishes manual retrospective review from live alerting, clarifies the weekly and daily-peak metrics and what passing the 4.67% gate means, describes the anomaly rule and holdout exclusions, lists all three registered candidates, and corrects the daily-peak difference to 0.4199 percentage points.
+
+The completed worksheet supplied for the review left the reviewer name and review date blank; they have not been inferred. The card revision is dated 1 December 2026. It was attached to registered version 1 in MLflow at `runs:/6e1f6967bfb74e9889af2491b5ada95f/model-card/model-card-load-forecast-v1.md`. Its SHA-256 is `759a887962813dcb9ed7fd69766d730aebcb2d9b28f6fae86352cdebf4d27ca9`; a local recomputation matched the attachment output.

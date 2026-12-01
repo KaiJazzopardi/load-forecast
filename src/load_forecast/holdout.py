@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import subprocess
 
 import numpy as np
 import pandas as pd
@@ -94,6 +95,66 @@ def compare_gate_metrics(df, predictions, weeks, seed, draws=5000):
     return results
 
 
+def log_split_evaluations(config, df, results, frozen_fingerprint: str) -> None:
+    """Log the already-scored random and forward comparisons as MLflow evaluation runs."""
+    try:
+        import mlflow
+    except ImportError as error:
+        raise RuntimeError(
+            "Install MLflow with `python -m pip install -e '.[mlops]'` to log split evaluations"
+        ) from error
+
+    mlflow.set_tracking_uri(config["mlflow"]["tracking_uri"])
+    mlflow.set_experiment(config["mlflow"]["experiment"])
+    commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    code_dirty = bool(subprocess.run(
+        ["git", "status", "--porcelain", "--", "src/load_forecast", "config", "pyproject.toml"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip())
+    if code_dirty:
+        raise ValueError(
+            "Commit source, configuration and dependency changes before logging split evaluations"
+        )
+
+    for name, weeks, predictions in results:
+        scores = weekly(df, predictions, weeks)
+        baseline = weekly(df, df.official.to_numpy(), weeks)
+        split_fingerprint = holdout_fingerprint(df, weeks)
+        run_name = f"split-evaluation-{name.lower()}-seed-{config['seed']}"
+        with mlflow.start_run(run_name=run_name) as run:
+            mlflow.log_params({
+                "evaluation_kind": "split_comparison",
+                "split_protocol": name.lower(),
+                "seed": config["seed"],
+                "n_weeks": len(weeks),
+                "train_start": config["train_start"].date().isoformat(),
+                "gap_hours": config["gap_hours"],
+                "retrain_every_weeks": config["retrain_every_weeks"],
+                "evaluation_start": pd.Timestamp(weeks[0]).date().isoformat(),
+                "evaluation_end": (pd.Timestamp(weeks[-1]) + pd.Timedelta(days=6)).date().isoformat(),
+                "evaluation_sha256": split_fingerprint,
+                "frozen_holdout_sha256": frozen_fingerprint,
+                **{f"lightgbm.{key}": value for key, value in config["lightgbm"].items()},
+            })
+            mlflow.log_metrics({
+                "weekly_mape": float(scores["mape"].mean()),
+                "daily_peak_mape": float(scores["peak_ape"].mean()),
+                "official_weekly_mape": float(baseline["mape"].mean()),
+                "official_daily_peak_mape": float(baseline["peak_ape"].mean()),
+            })
+            mlflow.set_tags({
+                "evaluation_kind": "split_comparison",
+                "split_protocol": name.lower(),
+                "git_commit": commit,
+                "git_code_dirty": str(code_dirty).lower(),
+                "evaluation_sha256": split_fingerprint,
+                "frozen_holdout_sha256": frozen_fingerprint,
+            })
+        print(f"MLflow {name.lower()} evaluation run: {run.info.run_id}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -106,6 +167,11 @@ def main():
         action="store_true",
         help="compare holdout metrics against baselines with bootstrap intervals",
     )
+    parser.add_argument(
+        "--log-mlflow",
+        action="store_true",
+        help="log the random and forward split scores as MLflow evaluation runs",
+    )
     args = parser.parse_args()
     config = load_config()
     df, features, validation, holdout, _ = prepare_backtest(config)
@@ -113,6 +179,9 @@ def main():
     print(f"Frozen holdout: {holdout[0]:%Y-%m-%d} to {holdout[-1]:%Y-%m-%d} (week starts)")
     print(f"SHA-256: {fingerprint}")
     results = compare_splits(config, df, features, validation, holdout)
+    if args.log_mlflow:
+        log_split_evaluations(config, df, results, fingerprint)
+        return
     if args.metrics:
         print(f"Paired weekly bootstrap, seed {config['seed']}, 5000 resamples")
         print("Metric | Baseline | Model | Baseline | Model - baseline [95% interval]")

@@ -23,7 +23,7 @@ def load_config(path: Path | None = None) -> dict:
     config.setdefault("mlflow", {})
     config["mlflow"]["tracking_uri"] = (
         overrides.get("MLFLOW_TRACKING_URI")
-        or config["mlflow"].get("tracking_uri", "http://localhost:5000")
+        or config["mlflow"].get("tracking_uri", "http://localhost:5001")
     )
     for field in ("train_start", "valid_start", "test_start", "stream_start", "data_end"):
         config[field] = pd.Timestamp(config[field])

@@ -23,8 +23,23 @@ cost_short_usd_per_mwh: 150.0
 cost_long_usd_per_mwh: 40.0
 alarm_residual: 0.05
 
+monitoring:
+  reference_start: "2015-02-07"
+  reference_end: "2017-01-01"
+  calibration_start: "2017-01-01"
+  calibration_end: "2019-01-01"
+  drift_features:
+    - lag_672
+    - lag_504
+    - lag_week_avail
+    - level_7d
+  psi_bins: 10
+  psi_alert_quantile: 0.95
+  psi_alert_consecutive_weeks: 2
+  metric_window_weeks: 13
+
 mlflow:
-  tracking_uri: "http://localhost:5000"
+  tracking_uri: "http://localhost:5001"
   experiment: "load_forecast"
   model_name: "load_forecast"
 

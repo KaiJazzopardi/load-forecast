@@ -38,6 +38,7 @@ notebook = [
 ]
 mlops = ["mlflow-skinny==3.17.2", "skops>=0.13"]
 dev = ["httpx>=0.27", "pytest>=8.0", "ruff>=0.14"]
+monitoring = ["matplotlib>=3.8"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

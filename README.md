@@ -99,7 +99,7 @@ Install the optional MLflow client tools in the project environment:
 python -m pip install -e '.[dev,mlops]'
 ```
 
-The MLflow tracking server runs as a Compose service on port 5000. The first-time database initialization creates an `mlflow` database. If the existing Postgres volume was created before this service was added, create that database once before starting MLflow:
+The MLflow tracking server runs as a Compose service on host port 5001 (container port 5000). The first-time database initialization creates an `mlflow` database. If the existing Postgres volume was created before this service was added, create that database once before starting MLflow:
 
 ```sh
 docker compose up -d db
@@ -107,7 +107,7 @@ docker compose exec db createdb -U load_forecast mlflow
 docker compose up -d --build mlflow
 ```
 
-Open `http://localhost:5000` to view the experiment. `MLFLOW_TRACKING_URI` can override the default `http://localhost:5000` in `config/config.yaml`.
+Open `http://localhost:5001` to view the experiment. `MLFLOW_TRACKING_URI` can override the default `http://localhost:5001` in `config/config.yaml`.
 
 Each training command records its parameters, weekly holdout metrics, Git commit, source data SHA-256 fingerprints, frozen holdout fingerprint, and fitted model. It also saves the run ID in the ignored `models/last_run_id` file. For example, these three pre-holdout training windows create three separately tracked runs while keeping the seed and model settings fixed:
 
