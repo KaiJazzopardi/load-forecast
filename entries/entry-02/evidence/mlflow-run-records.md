@@ -30,3 +30,11 @@ The training runs share these data fingerprints:
 | Frozen holdout | `e18607b9121e09b3e64c2b93dcbdc5eb8ddd8fb1f491dd318e50afc1a277b7e7` |
 
 Each training run also records the configured parameters, gate result and logged model. Version 1 is the final `champion` alias after the rollback demonstration from version 3.
+
+## Retrospective monitoring run
+
+| Run ID | Period | Source model run | Weeks | Mean weekly MAPE | Maximum weekly MAPE | Composite PSI alert | PSI–MAPE correlation | Code commit | Code dirty |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| `51d72ecac40f4097b27f31706335c81b` | 2020-01-04 to 2020-06-20 | `12da9b340d0c45e4b9d4d6095e6ccd6d` | 25 | 6.2503% | 19.5546% | 3.9604; 25/25 weeks above | −0.3204 | `6e4a13013c5ac21043c2f8f737a0eb5c6c19ed67` | false |
+
+The run logged the per-week composite PSI, weekly MAPE, trailing 13-week MAPE and alert/trigger flags, plus the same-axis PNG and weekly CSV. Its parameters record the four drift features, 10 PSI bins, 2015–2016 reference period, 2017–2018 calibration period, 95th-percentile alert limit, and two-week persistence rule. The source data-frame SHA-256 is `2b8cb97cbd9867e815313f34e75a32131ae926c7c4bc434deca3d8c06a74197f`; the source raw-data SHA-256 is `45d9810bb6b52236ecb18a5ab3cedafba84b3718be61628f55f4f73865c56907`; the frozen holdout SHA-256 is `e18607b9121e09b3e64c2b93dcbdc5eb8ddd8fb1f491dd318e50afc1a277b7e7`.
