@@ -10,7 +10,7 @@ The frozen 2019 holdout contains 52 complete forecast weeks. The current LightGB
 | Measure | LightGBM | Official forecast | LightGBM minus official, 95% paired interval |
 | --- | ---: | ---: | ---: |
 | Weekly MAPE | 4.2114% | 4.4863% | -0.2749 percentage points [-0.7401, +0.1842] |
-| Daily peak MAPE | 4.0713% | 3.6514% | +0.4200 percentage points [-0.1114, +0.9558] |
+| Daily peak MAPE | 4.0713% | 3.6514% | +0.4199 percentage points [-0.1114, +0.9558] |
 
 ## Decision
 

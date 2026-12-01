@@ -4,10 +4,12 @@
 
 Task 23 uses the given LightGBM model with the same features, parameters, target scaling and scoring mask in both evaluations. MAPE is averaged across forecast weeks. Daily peak MAPE scores the hour of highest metered load on each day and averages by week.
 
-| Evaluation | Scored weeks | LightGBM MAPE | LightGBM daily peak MAPE | Official MAPE |
-| --- | ---: | ---: | ---: | ---: |
-| Random split | 52 | 3.5293% | 3.3300% | 4.2851% |
-| Forward in time | 52 | 4.2114% | 4.0713% | 4.4863% |
+| Evaluation | MLflow run ID | Scored weeks | LightGBM MAPE | LightGBM daily peak MAPE | Official MAPE |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Random split | `cc15ff7e9d084d5985798cb25d24868c` | 52 | 3.5293% | 3.3300% | 4.2851% |
+| Forward in time | `0d07dc26ae4742c1abdfa15bf3a1bf3f` | 52 | 4.2114% | 4.0713% | 4.4863% |
+
+Both split-evaluation runs finished successfully with `git_commit=b2f6f7f472ec2bc7d7c3f3e29644385a05fc54e5` and `git_code_dirty=false`. Each records its evaluation-data fingerprint and the frozen forward-holdout fingerprint.
 
 - **Random split.** Sample 52 distinct Saturday–Friday weeks from the 156 validation and test weeks in 2017–2019, using seed 3217. Fit once on the other eligible data from 7 February 2015 through the end of the final 2019 forecast week. This excludes the sampled weeks as training targets, but the fit can use later weeks and historical lag observations from sampled weeks.
 - **Forward split.** Reproduce the task card's backtest schedule. Refit every 13 weeks using only eligible observations through the Tuesday 23:00 cutoff of the first forecast week in each block. Once observed, earlier 2019 outcomes can enter later fits as specified in the card. Score the 52 weeks whose Saturdays fall in 2019.
@@ -23,7 +25,7 @@ Reproduce the scores and check the frozen start and fingerprint from the reposit
 .venv/bin/python -m load_forecast.holdout
 ```
 
-Entry 1 baseline commit: `aa0e169`. The Entry 2 commit and MLflow run IDs will be recorded when the investigation is committed and logged.
+Entry 1 baseline commit: `aa0e1691fef529144dcda6df7aee1227013125a2`.
 
 ## Task 2 · Gate it on every push
 
@@ -38,6 +40,17 @@ The local pipeline completed successfully with Ruff linting, all 7 tests, data a
 | Correct fingerprint restored on `ci/fail-holdout-validation` | `4516ff2630d209c6a4eda8e9c997114b837430e0` | Passed | [Run 46251987931](https://github.com/KaiJazzopardi/load-forecast/actions/runs/46251987931) |
 
 The failure was caused by temporarily replacing the configured SHA-256 with zeros. Validation recomputed the holdout fingerprint as `e18607b9121e09b3e64c2b93dcbdc5eb8ddd8fb1f491dd318e50afc1a277b7e7` and stopped the pipeline. The correct fingerprint was restored and pushed, after which CI passed again. These runs show both that each push is gated and that the data integrity check rejects a changed holdout.
+
+## Task 3 · Choose the gate metric
+
+Weekly MAPE was selected as the gate metric, with daily-peak MAPE retained as a secondary metric. The paired 95% bootstrap intervals compare model and official-baseline weekly scores over the same 52 forward holdout weeks:
+
+| Metric | LightGBM | Official baseline | LightGBM minus baseline, paired 95% interval |
+| --- | ---: | ---: | ---: |
+| Weekly MAPE | 4.2114% | 4.4863% | −0.2749 percentage points [−0.7401, +0.1842] |
+| Daily peak MAPE | 4.0713% | 3.6514% | +0.4199 percentage points [−0.1114, +0.9558] |
+
+The 4.67% threshold is the official weekly MAPE plus the interval's upper endpoint (4.4863% + 0.1842 = 4.6705%, rounded to two decimals). The model passes at 4.2114%. Because the limit is slightly above the official baseline, passing does not prove that the model outperforms the official forecast; the interval includes zero, and peak-hour MAPE is higher for LightGBM. The decision and limitations are recorded in [ADR-001](adr/ADR-001-weekly-mape-gate.md).
 
 ## Task 4 · Track and register it
 
