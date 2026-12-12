@@ -159,10 +159,13 @@ def kb_day_features(g: Graph, index: pd.DatetimeIndex) -> pd.DataFrame:
     f["kb_holiday"] = f.index.map(lambda d: int(d in hol)); f["kb_type"] = f.index.map(lambda d: hol.get(d, 0))
     f["bridge"] = f.index.map(lambda d: int(d in bri)); f["period"] = f.index.map(lambda d: per.get(d, 0))
     f["kb_school"] = f.index.map(lambda d: int(any(a <= d <= b for a, b in terms)))
-    hd = np.array(sorted(hol), dtype="datetime64[ns]"); di = f.index.values
-    nxt = np.searchsorted(hd, di, side="left"); prv = np.searchsorted(hd, di, side="right") - 1
-    f["days_to_hol"] = np.clip(np.where(nxt < len(hd), (hd[np.minimum(nxt, len(hd) - 1)] - di) / np.timedelta64(1, "D"), 99), 0, 14)
-    f["days_since_hol"] = np.clip(np.where(prv >= 0, (di - hd[np.maximum(prv, 0)]) / np.timedelta64(1, "D"), 99), 0, 14)
+    if hol:
+        hd = np.array(sorted(hol), dtype="datetime64[ns]"); di = f.index.values
+        nxt = np.searchsorted(hd, di, side="left"); prv = np.searchsorted(hd, di, side="right") - 1
+        f["days_to_hol"] = np.clip(np.where(nxt < len(hd), (hd[np.minimum(nxt, len(hd) - 1)] - di) / np.timedelta64(1, "D"), 99), 0, 14)
+        f["days_since_hol"] = np.clip(np.where(prv >= 0, (di - hd[np.maximum(prv, 0)]) / np.timedelta64(1, "D"), 99), 0, 14)
+    else:
+        f["days_to_hol"] = f["days_since_hol"] = 14
     f["special"] = ((f.kb_holiday == 1) | (f.bridge == 1)).astype(int)
     return f
 
