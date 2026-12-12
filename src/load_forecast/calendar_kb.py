@@ -130,8 +130,7 @@ def build_kb(d: pd.DataFrame) -> Graph:
         n = CAL[f"term_{a:%Y%m%d}"]
         g.add((n, RDF.type, CAL.SchoolTerm))
         g.add((n, CAL.startDate, Literal(a.date(), datatype=XSD.date))); g.add((n, CAL.endDate, Literal(b.date(), datatype=XSD.date)))
-        if a != pd.Timestamp("2020-03-02"):
-            g.add((n, PROV.wasDerivedFrom, SCHOOL_SOURCE))
+        g.add((n, PROV.wasDerivedFrom, SCHOOL_SOURCE))
     return g
 
 
