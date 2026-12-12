@@ -6,13 +6,14 @@ from itertools import pairwise
 import numpy as np
 import pandas as pd
 from pyshacl import validate as shacl_validate
-from rdflib import RDF, RDFS, XSD, Graph, Literal, Namespace
+from rdflib import PROV, RDF, RDFS, XSD, Graph, Literal, Namespace
 from rdflib.compare import to_canonical_graph
 
 from .config import load_config
 from .data import FILES, get_raw
 
 CAL = Namespace("http://example.org/panama-calendar#")
+SCHOOL_SOURCE = CAL.task23SchoolFlags
 HOLIDAY_NAMES = {1: "New Year's Day", 2: "Martyrs' Day", 3: "Carnival Saturday", 4: "Carnival Sunday", 5: "Carnival Monday",
                  6: "Carnival Tuesday", 7: "Ash Wednesday", 8: "Holy Thursday", 9: "Good Friday", 10: "Holy Saturday",
                  11: "Easter Sunday", 12: "Labour Day", 13: "Foundation of Panama City", 14: "Separation from Colombia",
@@ -24,6 +25,7 @@ PERIOD_OF = {i: p for p, ids in PERIODS.items() for i in ids}
 SHAPES = """
 @prefix sh: <http://www.w3.org/ns/shacl#> . @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . @prefix cal: <http://example.org/panama-calendar#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
 cal:HolidayShape a sh:NodeShape ; sh:targetClass cal:Holiday ;
   sh:property [ sh:path cal:onDate ; sh:datatype xsd:date ; sh:minCount 1 ; sh:maxCount 1 ] ;
   sh:property [ sh:path cal:ofType ; sh:class cal:HolidayType ; sh:minCount 1 ; sh:maxCount 1 ] .
@@ -36,7 +38,8 @@ cal:BridgeShape a sh:NodeShape ; sh:targetClass cal:BridgeDay ;
   sh:property [ sh:path cal:derivedBy ; sh:minCount 1 ] .
 cal:SchoolTermShape a sh:NodeShape ; sh:targetClass cal:SchoolTerm ;
   sh:property [ sh:path cal:startDate ; sh:datatype xsd:date ; sh:minCount 1 ; sh:maxCount 1 ; sh:lessThanOrEquals cal:endDate ] ;
-  sh:property [ sh:path cal:endDate ; sh:datatype xsd:date ; sh:minCount 1 ; sh:maxCount 1 ] .
+  sh:property [ sh:path cal:endDate ; sh:datatype xsd:date ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path prov:wasDerivedFrom ; sh:maxCount 1 ; sh:hasValue cal:task23SchoolFlags ] .
 """
 CQ = {
     "CQ1 · non-working days in the week of 2 Nov 2019": """
@@ -120,10 +123,14 @@ def build_kb(d: pd.DataFrame) -> Graph:
         n = CAL[f"period_{day:%Y%m%d}"]
         g.add((n, RDF.type, CAL.PeriodDay)); g.add((n, CAL.onDate, Literal(day.date(), datatype=XSD.date)))
         g.add((n, CAL.inPeriod, CAL[p])); g.add((n, CAL.derivedBy, Literal("R2")))
+    g.bind("prov", PROV)
+    g.add((SCHOOL_SOURCE, RDF.type, PROV.Entity))
+    g.add((SCHOOL_SOURCE, RDFS.label, Literal("Task 23 load CSV, school column")))
     for a, b in school_terms(d):
         n = CAL[f"term_{a:%Y%m%d}"]
         g.add((n, RDF.type, CAL.SchoolTerm))
         g.add((n, CAL.startDate, Literal(a.date(), datatype=XSD.date))); g.add((n, CAL.endDate, Literal(b.date(), datatype=XSD.date)))
+        g.add((n, PROV.wasDerivedFrom, SCHOOL_SOURCE))
     return g
 
 
@@ -152,10 +159,13 @@ def kb_day_features(g: Graph, index: pd.DatetimeIndex) -> pd.DataFrame:
     f["kb_holiday"] = f.index.map(lambda d: int(d in hol)); f["kb_type"] = f.index.map(lambda d: hol.get(d, 0))
     f["bridge"] = f.index.map(lambda d: int(d in bri)); f["period"] = f.index.map(lambda d: per.get(d, 0))
     f["kb_school"] = f.index.map(lambda d: int(any(a <= d <= b for a, b in terms)))
-    hd = np.array(sorted(hol), dtype="datetime64[ns]"); di = f.index.values
-    nxt = np.searchsorted(hd, di, side="left"); prv = np.searchsorted(hd, di, side="right") - 1
-    f["days_to_hol"] = np.clip(np.where(nxt < len(hd), (hd[np.minimum(nxt, len(hd) - 1)] - di) / np.timedelta64(1, "D"), 99), 0, 14)
-    f["days_since_hol"] = np.clip(np.where(prv >= 0, (di - hd[np.maximum(prv, 0)]) / np.timedelta64(1, "D"), 99), 0, 14)
+    if hol:
+        hd = np.array(sorted(hol), dtype="datetime64[ns]"); di = f.index.values
+        nxt = np.searchsorted(hd, di, side="left"); prv = np.searchsorted(hd, di, side="right") - 1
+        f["days_to_hol"] = np.clip(np.where(nxt < len(hd), (hd[np.minimum(nxt, len(hd) - 1)] - di) / np.timedelta64(1, "D"), 99), 0, 14)
+        f["days_since_hol"] = np.clip(np.where(prv >= 0, (di - hd[np.maximum(prv, 0)]) / np.timedelta64(1, "D"), 99), 0, 14)
+    else:
+        f["days_to_hol"] = f["days_since_hol"] = 14
     f["special"] = ((f.kb_holiday == 1) | (f.bridge == 1)).astype(int)
     return f
 

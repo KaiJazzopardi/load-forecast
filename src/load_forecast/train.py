@@ -23,8 +23,8 @@ from .seed import set_seed
 logger = logging.getLogger(__name__)
 
 
-def prepare_backtest(config: dict):
-    """Prepare the given model's inputs and chronological week splits."""
+def prepare_evaluation_frame(config: dict):
+    """Load the scoring inputs and chronological week splits."""
     data_dir = config["data_dir"]
     gap_hours = config["gap_hours"]
     frame = load_panama(data_dir / "raw" / "panama_load", data_dir / "processed", config["kaggle_handle"])
@@ -34,7 +34,12 @@ def prepare_backtest(config: dict):
         df, valid_start=config["valid_start"], test_start=config["test_start"], stream_start=config["stream_start"]
     )
     logger.info("Weeks: %d validation, %d test, %d stream", len(validation), len(test), len(stream))
+    return df, validation, test, stream
 
+
+def prepare_backtest(config: dict):
+    """Prepare the given model's inputs and chronological week splits."""
+    df, validation, test, stream = prepare_evaluation_frame(config)
     days = calendar_days(df)
     graph = build_kb(days)
     conforms, _, report = validate_calendar(graph)
@@ -46,7 +51,7 @@ def prepare_backtest(config: dict):
     df = attach_calendar_features(df, day_features)
     logger.info("Calendar graph: %d triples (SHACL validated)", len(graph))
 
-    features = build_features(df, gap_hours=gap_hours)
+    features = build_features(df, gap_hours=config["gap_hours"])
     return df, features, validation, test, stream
 
 
