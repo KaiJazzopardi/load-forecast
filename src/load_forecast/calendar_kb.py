@@ -1,11 +1,16 @@
 """Build and query the Panama holiday and school calendar graph."""
 
+from hashlib import sha256
 from itertools import pairwise
 
 import numpy as np
 import pandas as pd
 from pyshacl import validate as shacl_validate
 from rdflib import RDF, RDFS, XSD, Graph, Literal, Namespace
+from rdflib.compare import to_canonical_graph
+
+from .config import load_config
+from .data import FILES, get_raw
 
 CAL = Namespace("http://example.org/panama-calendar#")
 HOLIDAY_NAMES = {1: "New Year's Day", 2: "Martyrs' Day", 3: "Carnival Saturday", 4: "Carnival Sunday", 5: "Carnival Monday",
@@ -46,6 +51,13 @@ CQ = {
         SELECT ?p (COUNT(?x) AS ?n) WHERE { ?x a cal:PeriodDay ; cal:inPeriod ?pp . BIND(STRAFTER(STR(?pp), "#") AS ?p) }
         GROUP BY ?p ORDER BY ?p""",
 }
+BRIDGE_PROVENANCE_CQ = """
+    SELECT ?bridgeDate ?holidayDate ?holidayName WHERE {
+      ?bridge a cal:BridgeDay ; cal:onDate ?bridgeDate ;
+        cal:adjacentTo ?holiday ; cal:derivedBy "R1" .
+      ?holiday a cal:Holiday ; cal:onDate ?holidayDate ; cal:ofType/rdfs:label ?holidayName .
+    } ORDER BY ?bridgeDate ?holidayDate ?holidayName
+"""
 NS = {"cal": CAL, "rdfs": RDFS, "xsd": XSD}
 
 
@@ -108,11 +120,23 @@ def build_kb(d: pd.DataFrame) -> Graph:
         n = CAL[f"period_{day:%Y%m%d}"]
         g.add((n, RDF.type, CAL.PeriodDay)); g.add((n, CAL.onDate, Literal(day.date(), datatype=XSD.date)))
         g.add((n, CAL.inPeriod, CAL[p])); g.add((n, CAL.derivedBy, Literal("R2")))
-    for k, (a, b) in enumerate(school_terms(d)):
-        n = CAL[f"term{k}"]
+    for a, b in school_terms(d):
+        n = CAL[f"term_{a:%Y%m%d}"]
         g.add((n, RDF.type, CAL.SchoolTerm))
         g.add((n, CAL.startDate, Literal(a.date(), datatype=XSD.date))); g.add((n, CAL.endDate, Literal(b.date(), datatype=XSD.date)))
     return g
+
+
+def build_task_calendar() -> Graph:
+    """Build the release graph from the Task 23 load CSV and configured data window."""
+    config = load_config()
+    raw_dir = config["data_dir"] / "raw" / "panama_load"
+    path = get_raw(FILES["load"], raw_dir, config["kaggle_handle"])
+    hourly = pd.read_csv(
+        path, usecols=["datetime", "holiday", "Holiday_ID", "school"],
+        parse_dates=["datetime"], index_col="datetime",
+    )
+    return build_kb(calendar_days(hourly.loc[:config["data_end"]]))
 
 
 def kb_day_features(g: Graph, index: pd.DatetimeIndex) -> pd.DataFrame:
@@ -140,3 +164,23 @@ def validate_calendar(graph: Graph):
     """Validate a calendar graph against the project's SHACL shapes."""
     shapes = Graph().parse(data=SHAPES, format="turtle")
     return shacl_validate(graph, shacl_graph=shapes)
+
+
+def graph_fingerprint(graph: Graph) -> str:
+    """Hash canonical N-Triples in sorted order, including a final LF."""
+    canonical = to_canonical_graph(graph)
+    lines = sorted(canonical.serialize(format="nt").splitlines())
+    return sha256(("\n".join(lines) + "\n").encode("utf-8")).hexdigest()
+
+
+def main() -> None:
+    graph = build_task_calendar()
+    conforms, _, report = validate_calendar(graph)
+    if not conforms:
+        raise SystemExit(report)
+    print(f"Calendar graph: {len(graph)} triples")
+    print(f"Calendar SHA-256: {graph_fingerprint(graph)}")
+
+
+if __name__ == "__main__":
+    main()
